@@ -1,0 +1,40 @@
+name: Build PhoneXR iOS IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Configure CMake (Xcode generator for iOS)
+        run: |
+          cmake -S PhoneXR-iOS -B build-ios -G Xcode \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0
+
+      - name: Build unsigned app
+        run: |
+          cmake --build build-ios --config Release -- \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Package IPA
+        run: |
+          APP_PATH=$(find build-ios -name "PhoneXR.app" -type d | head -n 1)
+          test -n "$APP_PATH"
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          zip -r PhoneXR.ipa Payload
+
+      - name: Upload PhoneXR.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: PhoneXR-iOS-IPA
+          path: PhoneXR.ipa
